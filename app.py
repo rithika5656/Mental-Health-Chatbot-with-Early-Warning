@@ -10,10 +10,16 @@ from chatbot import ChatbotEngine, ConversationManager
 from mood_analyzer import MoodAnalyzer
 from database import DatabaseManager
 from config import Config
+from logger import setup_logging
+import logging
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = Config.SECRET_KEY
 CORS(app)
+
+# Initialize logging
+setup_logging()
+logger = logging.getLogger(__name__)
 
 # Initialize components
 chatbot = ChatbotEngine()
@@ -28,6 +34,23 @@ def get_conversation_manager(user_id: str) -> ConversationManager:
     if user_id not in conversation_managers:
         conversation_managers[user_id] = ConversationManager(user_id)
     return conversation_managers[user_id]
+
+
+@app.before_request
+def log_request_info():
+    logger.info(f"Incoming request: {request.method} {request.path} from {request.remote_addr}")
+
+
+@app.after_request
+def log_response_info(response):
+    logger.info(f"Response: {request.method} {request.path} -> {response.status}")
+    return response
+
+
+@app.errorhandler(Exception)
+def handle_unexpected_error(error):
+    logger.exception('Unhandled exception')
+    return jsonify({'error': 'Internal server error'}), 500
 
 
 @app.route('/')
